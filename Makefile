@@ -2,7 +2,7 @@
 # without a leading "v"; otherwise it falls back to the chart's initial version.
 VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null | sed 's/^v//' || echo 0.1.0)
 # Image URL to use all building/pushing image targets.
-IMG ?= docker.io/netztronaut/cupboard:$(VERSION)
+IMG ?= ghcr.io/netztronaut/cupboard:$(VERSION)
 # YEAR defines the year value used for substituting the YEAR placeholder in the boilerplate header.
 YEAR ?= $(shell date +%Y)
 
@@ -260,14 +260,12 @@ PLATFORMS ?= linux/amd64,linux/arm64
 DOCKER_METADATA_FILE ?= dist/docker-buildx-metadata.json
 .PHONY: docker-buildx
 docker-buildx: ## Build and push linux/amd64 and linux/arm64 docker images for the manager.
-	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
-	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
+	# The Dockerfile's build stages run on BUILDPLATFORM and cross-compile.
 	mkdir -p "$(dir $(DOCKER_METADATA_FILE))"
 	- $(CONTAINER_TOOL) buildx create --name cupboard-builder
 	$(CONTAINER_TOOL) buildx use cupboard-builder
-	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --tag ${IMG} --metadata-file "$(DOCKER_METADATA_FILE)" -f Dockerfile.cross .
+	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --tag ${IMG} --metadata-file "$(DOCKER_METADATA_FILE)" .
 	- $(CONTAINER_TOOL) buildx rm cupboard-builder
-	rm Dockerfile.cross
 
 .PHONY: build-installer
 build-installer: manifests generate kustomize ## Generate a consolidated YAML with CRDs and deployment.
@@ -401,7 +399,7 @@ HELM_APP_VERSION ?= $(VERSION)
 ## Destination directory for packaged Helm charts.
 HELM_PACKAGE_DIR ?= dist
 ## OCI registry/repository prefix for Helm chart pushes.
-HELM_OCI_REGISTRY ?= oci://registry-1.docker.io/netztronaut
+HELM_OCI_REGISTRY ?= oci://ghcr.io/netztronaut/charts
 ## Packaged Helm chart archive path.
 HELM_PACKAGE ?= $(HELM_PACKAGE_DIR)/cupboard-$(HELM_CHART_VERSION).tgz
 ## Additional arguments to pass to helm commands
@@ -463,7 +461,11 @@ release: ## Test, publish multi-arch image, build installer, package and push He
 	$(MAKE) helm-push-oci HELM_CHART_VERSION="$(HELM_CHART_VERSION)" HELM_APP_VERSION="$(HELM_APP_VERSION)"
 
 .PHONY: upload
-upload: test test-e2e ## Build and push multi-arch image, then pin its digest in the Helm chart and push to OCI registry.
+upload: test test-e2e ## Test, then publish (see publish).
+	$(MAKE) publish
+
+.PHONY: publish
+publish: ## Build and push multi-arch image, then pin its digest in the Helm chart and push to OCI registry. CI runs this for a v* tag.
 	$(MAKE) docker-buildx IMG="$(IMG)"
 	digest=$$(grep -o '"containerimage.digest" *: *"[^"]*"' "$(DOCKER_METADATA_FILE)" | grep -o 'sha256:[0-9a-f]*'); \
 	rm -f "$(DOCKER_METADATA_FILE)"; \

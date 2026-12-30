@@ -187,9 +187,11 @@ For a full release, set `VERSION` and the Helm OCI destination:
 
 ```sh
 make release VERSION=1.2.3 \
-  IMG=docker.io/netztronaut/cupboard:1.2.3 \
-  HELM_OCI_REGISTRY=oci://docker.io/netztronaut/charts
+  IMG=ghcr.io/netztronaut/cupboard:1.2.3 \
+  HELM_OCI_REGISTRY=oci://ghcr.io/netztronaut/charts
 ```
+
+Releases are published by CI when a `v*` tag is pushed (`make publish`): the image to `ghcr.io/netztronaut/cupboard` and the chart to `oci://ghcr.io/netztronaut/charts/cupboard`, with the image digest pinned in the chart's values.
 
 `VERSION` is the release version. It defaults to the exact Git tag on `HEAD` without a leading `v` (for example `v1.2.3` becomes `1.2.3`), or `0.1.0` when `HEAD` is not exactly tagged. The same value is used by default for the image tag, Helm chart version, and Helm app version; override `IMG`, `HELM_CHART_VERSION`, or `HELM_APP_VERSION` when they need to differ.
 
@@ -280,7 +282,7 @@ can obtain this solution from there.
 Package and push the chart to an OCI registry with:
 
 ```sh
-make helm-push-oci VERSION=1.2.3 HELM_OCI_REGISTRY=oci://docker.io/netztronaut/charts
+make helm-push-oci VERSION=1.2.3 HELM_OCI_REGISTRY=oci://ghcr.io/netztronaut/charts
 ```
 
 **NOTE:** If you change the project, you need to update the Helm Chart

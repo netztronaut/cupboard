@@ -1,13 +1,15 @@
-# Build the frontend
-FROM node:22-alpine AS frontend
+# Build the frontend on the build machine's platform: its output is the same
+# for every target platform.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --prefer-offline
 COPY web/ ./
 RUN npm run build
 
-# Build the manager binary
-FROM golang:1.26 AS builder
+# Build the manager binary on the build machine's platform; Go cross-compiles
+# for TARGETOS/TARGETARCH, so a multi-arch build needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
